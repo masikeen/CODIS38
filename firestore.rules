@@ -1,0 +1,146 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.pseudo is string
+        && data.pseudo.size() >= 2
+        && data.pseudo.size() <= 40
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.xp is int
+        && data.xp >= 0
+        && data.xp <= 10000000
+        && data.discordRelayEnabled is bool
+        && data.soundEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInterventionRecord(data) {
+      return data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.commune is string
+        && data.commune.size() >= 1
+        && data.commune.size() <= 100
+        && data.pack is string
+        && data.pack in ['standard', 'tomorrowland', 'anglophone']
+        && data.scoreBase is int && data.scoreBase >= 0 && data.scoreBase <= 20
+        && data.scoreFiche is int && data.scoreFiche >= 0 && data.scoreFiche <= 40
+        && data.scoreEngins is int && data.scoreEngins >= 0 && data.scoreEngins <= 25
+        && data.scoreQuestions is int && data.scoreQuestions >= 0 && data.scoreQuestions <= 10
+        && data.scoreEvaluation is int && data.scoreEvaluation >= 0 && data.scoreEvaluation <= 5
+        && data.scoreTotal is int
+        && data.scoreTotal >= 0
+        && data.scoreTotal <= 100
+        && data.scoreTotal == (data.scoreBase + data.scoreFiche + data.scoreEngins + data.scoreQuestions + data.scoreEvaluation)
+        && data.note is string
+        && data.note.size() >= 1
+        && data.note.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    // Private operator profile (PII email strictly owner-only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'pseudo', 'email', 'xp', 'discordRelayEnabled', 'soundEnabled', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'pseudo', 'email', 'photoURL', 'xp', 'discordRelayEnabled', 'soundEnabled', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && incoming().xp == 0
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Award XP after completing a line 18 intervention (max +100 per write)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['xp', 'updatedAt'])
+            && incoming().xp >= existing().xp
+            && incoming().xp <= existing().xp + 100
+          ) ||
+          // Action 2: Update preferences or display pseudo
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['pseudo', 'displayName', 'photoURL', 'discordRelayEnabled', 'soundEnabled', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // Subcollection: line 18 intervention audit history
+      match /interventions/{interventionId} {
+        allow get: if isValidId(userId) && isValidId(interventionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(interventionId)
+          && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'commune', 'pack', 'scoreTotal', 'scoreBase', 'scoreFiche', 'scoreEngins', 'scoreQuestions', 'scoreEvaluation', 'note', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'commune', 'pack', 'scoreTotal', 'scoreBase', 'scoreFiche', 'scoreEngins', 'scoreQuestions', 'scoreEvaluation', 'note', 'createdAt'])
+          && isValidInterventionRecord(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(interventionId) && isOwner(userId);
+      }
+    }
+  }
+}

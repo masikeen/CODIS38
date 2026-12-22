@@ -1,0 +1,142 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil opérateur CODIS 18 — SDIS 38 authentifié via Google",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Identifiant Firebase Auth de l'utilisateur",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nom complet issu du compte Google",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "pseudo": {
+          "type": "string",
+          "description": "Pseudo affiché en salle opérationnelle",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Adresse e-mail vérifiée (privée, propriétaire uniquement)",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL photo de profil Google",
+          "maxLength": 500
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Points d'expérience cumulés sur la ligne 18 (0 à 10000000)"
+        },
+        "discordRelayEnabled": {
+          "type": "boolean",
+          "description": "Activation optionnelle du relais de statut Discord"
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Activation des signaux sonores téléphone et radio"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de dernière mise à jour"
+        }
+      },
+      "required": ["uid", "displayName", "pseudo", "email", "xp", "discordRelayEnabled", "soundEnabled", "createdAt", "updatedAt"]
+    },
+    "InterventionRecord": {
+      "title": "InterventionRecord",
+      "description": "Historique d'une intervention ligne 18 clôturée et notée sur 100 points",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID du propriétaire",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Intitulé de l'intervention",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "commune": {
+          "type": "string",
+          "description": "Commune d'intervention (Isère)",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "pack": {
+          "type": "string",
+          "enum": ["standard", "tomorrowland", "anglophone"],
+          "description": "Pack de scénarios ligne 18"
+        },
+        "scoreTotal": {
+          "type": "integer",
+          "description": "Score total sur 100"
+        },
+        "scoreBase": {
+          "type": "integer",
+          "description": "Points base (0 à 20)"
+        },
+        "scoreFiche": {
+          "type": "integer",
+          "description": "Points fiche d'alerte (0 à 40)"
+        },
+        "scoreEngins": {
+          "type": "integer",
+          "description": "Points engagement engins (0 à 25)"
+        },
+        "scoreQuestions": {
+          "type": "integer",
+          "description": "Points questions de qualification (0 à 10)"
+        },
+        "scoreEvaluation": {
+          "type": "integer",
+          "description": "Points évaluation radio (0 à 5)"
+        },
+        "note": {
+          "type": "string",
+          "description": "Appréciation opérationnelle",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de clôture"
+        }
+      },
+      "required": ["ownerId", "title", "commune", "pack", "scoreTotal", "scoreBase", "scoreFiche", "scoreEngins", "scoreQuestions", "scoreEvaluation", "note", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {"$ref": "#/entities/UserProfile"},
+      "description": "Profil privé de l'opérateur (PII email isolée au propriétaire uniquement)"
+    },
+    "/users/{userId}/interventions/{interventionId}": {
+      "schema": {"$ref": "#/entities/InterventionRecord"},
+      "description": "Sous-collection des interventions ligne 18 clôturées par l'opérateur"
+    }
+  }
+}

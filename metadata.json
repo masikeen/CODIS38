@@ -1,0 +1,6 @@
+{
+  "name": "CODIS 18 — Simulateur CTA-CODIS",
+  "description": "Simulateur plein écran de salle opérationnelle CTA-CODIS SDIS 38 (Isère) sur la ligne 18 (Sapeurs-Pompiers) avec téléphonie 18, carte réelle OpenStreetMap, radio ANTARES 38 et connexion Google.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
